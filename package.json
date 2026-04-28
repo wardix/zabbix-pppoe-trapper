@@ -1,0 +1,21 @@
+{
+  "name": "zabbix-pppoe-trapper",
+  "version": "1.0.0",
+  "description": "Sync MikroTik PPPoE interface stats to Zabbix using Bun and Zabbix Sender protocol",
+  "main": "mikrotik-zabbix-sync.ts",
+  "type": "module",
+  "scripts": {
+    "start": "bun run mikrotik-zabbix-sync.ts",
+    "dev": "bun run --watch mikrotik-zabbix-sync.ts"
+  },
+  "keywords": [
+    "mikrotik",
+    "zabbix",
+    "pppoe",
+    "trapper",
+    "bun",
+    "typescript"
+  ],
+  "author": "",
+  "license": "MIT"
+}

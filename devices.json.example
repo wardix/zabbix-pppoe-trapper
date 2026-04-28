@@ -1,0 +1,14 @@
+[
+  {
+    "zabbixHost": "MikroTik-Pusat",
+    "url": "https://10.0.1.1/rest/interface?type=pppoe-in&.proplist=name,rx-byte,tx-byte",
+    "user": "admin",
+    "pass": "password123"
+  },
+  {
+    "zabbixHost": "MikroTik-Cabang-Bali",
+    "url": "https://10.0.2.1/rest/interface?type=pppoe-in&.proplist=name,rx-byte,tx-byte",
+    "user": "nismonitoring",
+    "pass": "secret"
+  }
+]
