@@ -26,6 +26,13 @@ const SLEEP_MS = parseInt(process.env.SLEEP_MS || "60000");
 const DEVICES_FILE = "devices.json";
 
 /**
+ * STATE TRACKING
+ * Menyimpan daftar interface yang aktif pada siklus sebelumnya untuk mendeteksi disconnect.
+ * Format: Map<zabbixHost, Set<interfaceName>>
+ */
+const activeInterfacesState = new Map<string, Set<string>>();
+
+/**
  * Zabbix Sender Protocol Implementation
  */
 async function sendToZabbix(dataItems: ZabbixData[]): Promise<any> {
@@ -98,9 +105,12 @@ async function processDevice(device: MikroTikDevice) {
       value: JSON.stringify(discoveryData)
     };
 
-    // Generate Traffic Data
+    const currentActiveUsers = new Set<string>();
     const trafficItems: ZabbixData[] = [];
+
+    // 1. Generate Traffic Data for ACTIVE users
     for (const iface of interfaces) {
+      currentActiveUsers.add(iface.name);
       trafficItems.push({
         host: device.zabbixHost,
         key: `pppoe.rx[${iface.name}]`,
@@ -113,7 +123,36 @@ async function processDevice(device: MikroTikDevice) {
       });
     }
 
-    return { lldItem, trafficItems, count: interfaces.length };
+    // 2. Detect DISCONNECTED users (ada di memori sebelumnya tapi tidak ada sekarang)
+    const previousActiveUsers = activeInterfacesState.get(device.zabbixHost) || new Set<string>();
+    let disconnectedCount = 0;
+
+    for (const prevUser of previousActiveUsers) {
+      if (!currentActiveUsers.has(prevUser)) {
+        // User baru saja disconnect, kirim traffic 0 agar grafik turun
+        trafficItems.push({
+          host: device.zabbixHost,
+          key: `pppoe.rx[${prevUser}]`,
+          value: "0"
+        });
+        trafficItems.push({
+          host: device.zabbixHost,
+          key: `pppoe.tx[${prevUser}]`,
+          value: "0"
+        });
+        disconnectedCount++;
+      }
+    }
+
+    // 3. Update state untuk siklus berikutnya
+    activeInterfacesState.set(device.zabbixHost, currentActiveUsers);
+
+    return { 
+      lldItem, 
+      trafficItems, 
+      count: interfaces.length, 
+      disconnectedCount 
+    };
   } catch (error) {
     throw new Error(`[${device.zabbixHost}] ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -144,6 +183,7 @@ async function main() {
     const allTrafficData: ZabbixData[] = [];
     let successCount = 0;
     let totalInterfaces = 0;
+    let totalDisconnected = 0;
 
     results.forEach((result, index) => {
       if (result.status === "fulfilled") {
@@ -151,22 +191,20 @@ async function main() {
         allTrafficData.push(...result.value.trafficItems);
         successCount++;
         totalInterfaces += result.value.count;
+        totalDisconnected += result.value.disconnectedCount;
       } else {
         console.error(`Error: ${result.reason}`);
       }
     });
 
-    console.log(`Berhasil memproses ${successCount}/${devices.length} perangkat (${totalInterfaces} total interface).`);
+    console.log(`Hasil: ${successCount}/${devices.length} perangkat sukses. Total Online: ${totalInterfaces}, Terdeteksi Disconnect Baru: ${totalDisconnected}`);
 
     if (allLldData.length > 0) {
       try {
-        console.log("Mengirim Discovery data ke Zabbix...");
+        console.log("Mengirim data ke Zabbix...");
         const lldRes = await sendToZabbix(allLldData);
-        console.log("Respons Discovery:", lldRes);
-
-        console.log("Mengirim Traffic data ke Zabbix...");
         const trafficRes = await sendToZabbix(allTrafficData);
-        console.log("Respons Traffic:", trafficRes);
+        console.log(`Respons Zabbix: Discovery (${lldRes.info || "OK"}), Traffic (${trafficRes.info || "OK"})`);
       } catch (e) {
         console.error("Gagal mengirim data ke Zabbix:", e instanceof Error ? e.message : e);
       }

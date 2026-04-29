@@ -4,7 +4,8 @@ Script TypeScript (Bun) untuk mengambil statistik interface PPPoE dari **beberap
 
 ## Fitur
 - **Multi-Target**: Mendukung banyak MikroTik dalam satu proses.
-- **Concurrent Processing**: Mengambil data dari semua MikroTik secara bersamaan menggunakan `Promise.allSettled`.
+- **Concurrent Processing**: Mengambil data dari semua MikroTik secara bersamaan.
+- **Smart Disconnect Tracking**: Mendeteksi user yang baru saja logout dan mengirimkan traffic `0` ke Zabbix agar grafik tidak membeku.
 - **Low-Level Discovery (LLD)**: Otomatis mendeteksi user PPPoE yang sedang online.
 - **Traffic Monitoring**: Mengirim data traffic (RX & TX) secara real-time.
 - **Native Protocol**: Menggunakan TCP socket langsung ke Zabbix.
